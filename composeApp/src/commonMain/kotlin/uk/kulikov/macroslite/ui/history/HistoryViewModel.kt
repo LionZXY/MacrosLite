@@ -37,14 +37,16 @@ class HistoryViewModel(private val app: AppContainer) : ViewModel() {
                 app.foodRepo.byId(id)?.let { foodMap[id] = it }
             }
             val byDate = entries.groupBy { it.date }
-            _state.value = byDate.toSortedMap(compareByDescending { it }).map { (d, list) ->
+            _state.value = byDate.entries
+                .sortedByDescending { (d, _) -> d }
+                .map { (d, list) ->
                 val items = list.map { e ->
                     val f = foodMap[e.foodId]
                     Quad(
-                        f?.let { it.per100gCalories * e.grams / 100.0 } ?: 0.0,
-                        f?.let { it.per100gProteinG * e.grams / 100.0 } ?: 0.0,
-                        f?.let { it.per100gFatG * e.grams / 100.0 } ?: 0.0,
-                        f?.let { it.per100gCarbsG * e.grams / 100.0 } ?: 0.0,
+                        f?.let { food -> food.per100gCalories * e.grams / 100.0 } ?: 0.0,
+                        f?.let { food -> food.per100gProteinG * e.grams / 100.0 } ?: 0.0,
+                        f?.let { food -> food.per100gFatG * e.grams / 100.0 } ?: 0.0,
+                        f?.let { food -> food.per100gCarbsG * e.grams / 100.0 } ?: 0.0,
                     )
                 }
                 HistoryDay(d,
