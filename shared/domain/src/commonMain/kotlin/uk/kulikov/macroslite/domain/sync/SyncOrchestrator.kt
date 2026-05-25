@@ -30,6 +30,13 @@ class SyncOrchestrator(
             val q = db.macrosQueries
 
             // ---- PUSH ----
+            // Snapshot local time BEFORE collecting changes. Cursors advance to this value so
+            // that any row whose updated_at exceeds it (i.e. created during or after the push)
+            // is guaranteed to be picked up by the next sync. Using server's serverNow here
+            // is unsafe: it's measured by the server clock while updated_at is set by the
+            // client clock, so clock skew or network delay can leave rows stranded.
+            val pushCursor = now.now()
+
             val lastPushed = listOf(T_FOOD, T_LOG, T_TGT).associateWith {
                 q.selectSyncState(it).executeAsOneOrNull()?.last_pushed_at ?: 0L
             }
@@ -42,17 +49,14 @@ class SyncOrchestrator(
                 ?.takeIf { it.updated_at > lastPushed[T_TGT]!! }
                 ?.toDomain()?.toDto()
 
-            val pushResp = api.push(SyncPushRequest(pushFoods, pushLogs, pushTarget))
-            // advance pushed cursor only after successful push
-            val pushedCursor = pushResp.serverNow
-            listOf(T_FOOD, T_LOG, T_TGT).forEach { table ->
-                val prev = q.selectSyncState(table).executeAsOneOrNull()
-                q.upsertSyncState(table, prev?.last_pulled_at ?: 0L, pushedCursor)
-            }
+            api.push(SyncPushRequest(pushFoods, pushLogs, pushTarget))
 
             // ---- PULL ----
-            val pullCursor = q.selectSyncState(T_FOOD).executeAsOneOrNull()?.last_pulled_at ?: 0L
-            val pull = api.pull(pullCursor)
+            // Same reasoning as pushCursor: the server's stored updated_at values come from
+            // client clocks, so the since-filter must use a client-clock value too.
+            val pullCursor = now.now()
+            val lastPulled = q.selectSyncState(T_FOOD).executeAsOneOrNull()?.last_pulled_at ?: 0L
+            val pull = api.pull(lastPulled)
             var pulledRows = 0
 
             for (f in pull.foods) {
@@ -94,10 +98,22 @@ class SyncOrchestrator(
                 }
             }
 
-            // advance pulled cursor
+            // Advance cursors at the end so push+pull are all-or-nothing on failure.
+            // The push cursor for a table is max(pushCursor, max pulled row updated_at):
+            // local rows pushed have updated_at <= pushCursor, but rows we just pulled
+            // could have updated_at greater than pushCursor (e.g. set by another device
+            // with a faster clock). Including them in the cursor prevents wasteful
+            // re-pushing on the next sync.
+            val maxPulledFood   = pull.foods.maxOfOrNull { it.updatedAt } ?: 0L
+            val maxPulledLog    = pull.logEntries.maxOfOrNull { it.updatedAt } ?: 0L
+            val maxPulledTarget = pull.dailyTarget?.updatedAt ?: 0L
+            val pushedCursorFor = mapOf(
+                T_FOOD to maxOf(pushCursor, maxPulledFood),
+                T_LOG  to maxOf(pushCursor, maxPulledLog),
+                T_TGT  to maxOf(pushCursor, maxPulledTarget),
+            )
             listOf(T_FOOD, T_LOG, T_TGT).forEach { table ->
-                val prev = q.selectSyncState(table).executeAsOneOrNull()
-                q.upsertSyncState(table, pull.serverNow, prev?.last_pushed_at ?: pushedCursor)
+                q.upsertSyncState(table, pullCursor, pushedCursorFor[table]!!)
             }
 
             // GC tombstones older than 30 days

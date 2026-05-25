@@ -117,6 +117,35 @@ class SyncOrchestratorTest {
         assertEquals(500L, after.updatedAt)
     }
 
+    @Test fun row_created_after_sync_with_stale_server_clock_still_propagates() = runTest {
+        // Regression for cursor-clock-skew bug: if the server's clock is far ahead of the
+        // client's, the old implementation advanced the push cursor to serverNow and any
+        // subsequent local mutation (with a smaller local updated_at) was stranded forever.
+        val db = freshDb(); val clock = FakeClock(t = 100L); val api = FakeApi()
+        val foods = FoodRepository(db, clock, FakeIds("f"))
+        val logs = LogEntryRepository(db, clock, FakeIds("l"))
+        val targets = DailyTargetRepository(db, clock)
+        val sync = SyncOrchestrator(db, api, foods, logs, targets, clock)
+
+        foods.create(Food("","custom",null,"Apple",null,0.0,0.0,0.0,0.0,null,0L,false))
+        // Server is hugely ahead of client.
+        api.pushReturn = SyncPushResponse(serverNow = 10_000_000L)
+        api.nextPull = SyncPullResponse(emptyList(), emptyList(), null, serverNow = 10_000_000L)
+        sync.syncNow()
+
+        // Client clock ticks forward a little; user adds a log entry.
+        clock.t = 200L
+        logs.upsert(uk.kulikov.macroslite.domain.model.LogEntry(
+            id = "", date = kotlinx.datetime.LocalDate.parse("2026-05-25"),
+            meal = uk.kulikov.macroslite.domain.model.Meal.BREAKFAST,
+            foodId = "f-1", grams = 100.0, updatedAt = 0L, deleted = false,
+        ))
+
+        sync.syncNow()
+        assertEquals(1, api.lastPush!!.logEntries.size)
+        assertEquals(uk.kulikov.macroslite.domain.model.Meal.BREAKFAST.name, api.lastPush!!.logEntries[0].meal)
+    }
+
     @Test fun push_error_reports_failure_and_does_not_advance_cursor() = runTest {
         val db = freshDb(); val clock = FakeClock(); val api = FakeApi()
         val foods = FoodRepository(db, clock, FakeIds("f"))
