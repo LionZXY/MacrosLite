@@ -12,6 +12,10 @@ import io.ktor.server.plugins.statuspages.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import io.ktor.http.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import uk.kulikov.macroslite.api.ApiRoutes
 import uk.kulikov.macroslite.server.db.ServerDatabase
@@ -46,6 +50,7 @@ fun Application.configure(db: ServerDatabase) {
         }
     }
     installAuth(db)
+    val storage = Storage(db)
     routing {
         get(ApiRoutes.HEALTHZ) { call.respondText("ok") }
         authenticate("auth-basic") {
@@ -53,7 +58,17 @@ fun Application.configure(db: ServerDatabase) {
                 val u = call.principal<UserPrincipal>()!!
                 call.respondText("ok for ${u.userId}")
             }
-            // sync routes filled in Task 7
+            syncRoutes(storage)
+        }
+    }
+    // GC tombstones at startup, then every 24h. Skipped under tests via env flag.
+    if (System.getenv("MACROS_DISABLE_GC") != "1") {
+        val gcScope = CoroutineScope(Dispatchers.Default)
+        gcScope.launch {
+            while (true) {
+                storage.gcOlderThan(System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000)
+                delay(24L * 60 * 60 * 1000)
+            }
         }
     }
 }
