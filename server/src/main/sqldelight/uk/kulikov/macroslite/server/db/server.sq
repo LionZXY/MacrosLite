@@ -1,0 +1,84 @@
+CREATE TABLE app_user (
+  user_id TEXT NOT NULL PRIMARY KEY,
+  password_hash TEXT NOT NULL
+);
+
+CREATE TABLE daily_target (
+  user_id TEXT NOT NULL PRIMARY KEY,
+  calories_kcal INTEGER NOT NULL,
+  protein_g INTEGER NOT NULL,
+  fat_g INTEGER NOT NULL,
+  carbs_g INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE food (
+  user_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  source TEXT NOT NULL,
+  off_barcode TEXT,
+  name TEXT NOT NULL,
+  brand TEXT,
+  per_100g_calories REAL NOT NULL,
+  per_100g_protein_g REAL NOT NULL,
+  per_100g_fat_g REAL NOT NULL,
+  per_100g_carbs_g REAL NOT NULL,
+  image_url TEXT,
+  updated_at INTEGER NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(user_id, id)
+);
+
+CREATE TABLE log_entry (
+  user_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  date TEXT NOT NULL,
+  meal TEXT NOT NULL,
+  food_id TEXT NOT NULL,
+  grams REAL NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(user_id, id)
+);
+
+upsertUser:
+INSERT OR REPLACE INTO app_user(user_id, password_hash) VALUES (?, ?);
+
+selectUser:
+SELECT * FROM app_user WHERE user_id = ?;
+
+selectDailyTarget:
+SELECT * FROM daily_target WHERE user_id = ?;
+
+upsertDailyTarget:
+INSERT OR REPLACE INTO daily_target(user_id, calories_kcal, protein_g, fat_g, carbs_g, updated_at)
+VALUES (?, ?, ?, ?, ?, ?);
+
+selectFoodsChangedSince:
+SELECT * FROM food WHERE user_id = :user_id AND updated_at > :since;
+
+selectFoodById:
+SELECT * FROM food WHERE user_id = ? AND id = ?;
+
+upsertFood:
+INSERT OR REPLACE INTO food(
+  user_id, id, source, off_barcode, name, brand,
+  per_100g_calories, per_100g_protein_g, per_100g_fat_g, per_100g_carbs_g,
+  image_url, updated_at, deleted
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+selectLogEntriesChangedSince:
+SELECT * FROM log_entry WHERE user_id = :user_id AND updated_at > :since;
+
+selectLogEntryById:
+SELECT * FROM log_entry WHERE user_id = ? AND id = ?;
+
+upsertLogEntry:
+INSERT OR REPLACE INTO log_entry(user_id, id, date, meal, food_id, grams, updated_at, deleted)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+gcFoods:
+DELETE FROM food WHERE deleted = 1 AND updated_at < ?;
+
+gcLogEntries:
+DELETE FROM log_entry WHERE deleted = 1 AND updated_at < ?;
