@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import uk.kulikov.macroslite.LocalAppContainer
+import uk.kulikov.macroslite.LocalSyncController
 import uk.kulikov.macroslite.domain.model.Food
 import uk.kulikov.macroslite.domain.model.Meal
 import uk.kulikov.macroslite.network.toFood
@@ -19,6 +20,7 @@ import uk.kulikov.macroslite.network.toFood
 @Composable
 fun SearchScreen(date: LocalDate, meal: Meal, onPick: (String) -> Unit) {
     val container = LocalAppContainer.current
+    val sync = LocalSyncController.current
     var q by remember { mutableStateOf("") }
     var localHits by remember { mutableStateOf<List<Food>>(emptyList()) }
     var remoteHits by remember { mutableStateOf<List<Food>>(emptyList()) }
@@ -45,6 +47,7 @@ fun SearchScreen(date: LocalDate, meal: Meal, onPick: (String) -> Unit) {
                         ResultRow(f) {
                             scope.launch {
                                 val saved = container.foodRepo.upsert(f)
+                                sync.mutationHappened()
                                 onPick(saved.id)
                             }
                         }

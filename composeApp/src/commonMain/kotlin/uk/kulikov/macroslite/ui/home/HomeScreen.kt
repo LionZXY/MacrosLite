@@ -42,6 +42,7 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
 import uk.kulikov.macroslite.LocalAppContainer
+import uk.kulikov.macroslite.LocalSyncController
 import uk.kulikov.macroslite.core.rememberViewModel
 import uk.kulikov.macroslite.domain.model.Meal
 
@@ -57,6 +58,7 @@ fun HomeScreen(
     onAddFood: (Meal) -> Unit,
 ) {
     val container = LocalAppContainer.current
+    val sync = LocalSyncController.current
     val vm = rememberViewModel { HomeViewModel(container, date) }
     val state by vm.state.collectAsState()
 
@@ -144,7 +146,10 @@ fun HomeScreen(
                     entries = state.entriesByMeal[meal].orEmpty(),
                     target = state.target,
                     onAdd = { onAddFood(meal) },
-                    onDelete = vm::delete,
+                    onDelete = { id ->
+                        vm.delete(id)
+                        sync.mutationHappened()
+                    },
                 )
             }
         }

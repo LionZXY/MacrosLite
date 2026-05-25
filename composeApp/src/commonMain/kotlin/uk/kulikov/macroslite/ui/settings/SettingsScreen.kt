@@ -13,12 +13,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import uk.kulikov.macroslite.LocalAppContainer
+import uk.kulikov.macroslite.LocalSyncController
 import uk.kulikov.macroslite.core.rememberViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen() {
     val container = LocalAppContainer.current
+    val sync = LocalSyncController.current
     val vm = rememberViewModel { SettingsViewModel(container) }
     val state by vm.state.collectAsState()
 
@@ -40,7 +42,7 @@ fun SettingsScreen() {
             OutlinedTextField(value = state.serverPass, onValueChange = vm::onServerPass, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = vm::testServer) { Text("Test connection") }
-                Button(onClick = vm::syncNow) { Text("Sync now") }
+                Button(onClick = { vm.save(); sync.requestSync() }) { Text("Sync now") }
             }
             state.testServerResult?.let { Text(it) }
             state.syncBanner?.let { Text(it) }

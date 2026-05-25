@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import uk.kulikov.macroslite.LocalAppContainer
+import uk.kulikov.macroslite.LocalSyncController
 import uk.kulikov.macroslite.domain.model.Food
 import uk.kulikov.macroslite.domain.model.Meal
 
@@ -22,6 +23,7 @@ fun ManualFoodScreen(
     onSaved: (String) -> Unit,
 ) {
     val container = LocalAppContainer.current
+    val sync = LocalSyncController.current
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf("") }
     var brand by remember { mutableStateOf("") }
@@ -74,6 +76,7 @@ fun ManualFoodScreen(
                             )
                         }
                     }
+                    sync.mutationHappened()
                     onSaved(food.id)
                 }
             }, modifier = Modifier.fillMaxWidth()) { Text("Save") }

@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import uk.kulikov.macroslite.LocalAppContainer
+import uk.kulikov.macroslite.LocalSyncController
 import uk.kulikov.macroslite.domain.model.Food
 import uk.kulikov.macroslite.domain.model.Meal
 
@@ -20,6 +21,7 @@ fun BarcodeEntryScreen(
     onFoundFood: (String) -> Unit, onNotFound: (String) -> Unit,
 ) {
     val container = LocalAppContainer.current
+    val sync = LocalSyncController.current
     var barcode by remember { mutableStateOf("") }
     var status by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -53,6 +55,7 @@ fun BarcodeEntryScreen(
                             imageUrl = product.imageUrl, updatedAt = 0L, deleted = false,
                         )
                     )
+                    sync.mutationHappened()
                     onFoundFood(saved.id)
                 }
             }, enabled = barcode.length >= 6, modifier = Modifier.fillMaxWidth()) { Text("Look up") }

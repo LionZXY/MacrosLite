@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import uk.kulikov.macroslite.LocalAppContainer
+import uk.kulikov.macroslite.LocalSyncController
 import uk.kulikov.macroslite.domain.model.Food
 import uk.kulikov.macroslite.domain.model.LogEntry
 import uk.kulikov.macroslite.domain.model.Meal
@@ -18,6 +19,7 @@ import uk.kulikov.macroslite.domain.model.Meal
 @Composable
 fun PortionScreen(date: LocalDate, meal: Meal, foodId: String, onAdded: () -> Unit) {
     val container = LocalAppContainer.current
+    val sync = LocalSyncController.current
     val scope = rememberCoroutineScope()
     var food by remember { mutableStateOf<Food?>(null) }
     var gramsText by remember { mutableStateOf("100") }
@@ -54,6 +56,7 @@ fun PortionScreen(date: LocalDate, meal: Meal, foodId: String, onAdded: () -> Un
                             id = "", date = date, meal = meal, foodId = foodId,
                             grams = grams, updatedAt = 0L, deleted = false,
                         ))
+                        sync.mutationHappened()
                         onAdded()
                     }
                 },
