@@ -35,6 +35,7 @@ kotlin {
             implementation(libs.ktor.server.netty)
             implementation(libs.ktor.server.test)
             implementation(libs.sqldelight.sqlite.driver)
+            implementation("io.ktor:ktor-client-mock:3.0.3")
         }
     }
 }
