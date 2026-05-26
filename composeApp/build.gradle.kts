@@ -50,6 +50,22 @@ kotlin {
     }
 }
 
+// Release-signing config is sourced from env vars (CI) or ~/.macroslite/release.jks (local).
+// If neither is available, the release build falls back to the debug signing config so the
+// build still produces an installable APK for local testing — but it will NOT be a real
+// release-signed artifact.
+val ciKeystorePath: String? = System.getenv("ANDROID_KEYSTORE_PATH")
+val localKeystoreFile = file("${System.getProperty("user.home")}/.macroslite/release.jks")
+val releaseKeystore: File? = ciKeystorePath?.let(::file)?.takeIf { it.exists() }
+    ?: localKeystoreFile.takeIf { it.exists() }
+val releaseStorePassword: String? = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+val releaseKeyAlias: String? = System.getenv("ANDROID_KEY_ALIAS")
+val releaseKeyPassword: String? = System.getenv("ANDROID_KEY_PASSWORD")
+val canSignRelease = releaseKeystore != null
+    && releaseStorePassword != null
+    && releaseKeyAlias != null
+    && releaseKeyPassword != null
+
 android {
     namespace = "uk.kulikov.macroslite"
     compileSdk = 36
@@ -64,7 +80,26 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildTypes { release { isMinifyEnabled = false } }
+    signingConfigs {
+        if (canSignRelease) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = if (canSignRelease) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")  // fallback for unsigned local release builds
+            }
+        }
+    }
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }
 }
 
